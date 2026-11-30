@@ -1,0 +1,51 @@
+name: Build NORD TRANCE 3 APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'NORD_TRANCE_3_v0_2.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          mkdir -p "$RUNNER_TEMP/project"
+          unzip -q NORD_TRANCE_3_v0_2.zip -d "$RUNNER_TEMP/project"
+          GRADLEW=$(find "$RUNNER_TEMP/project" -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "Gradle wrapper not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Save APK
+        run: |
+          mkdir -p output
+          find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -exec cp {} output/app-debug.apk \;
+          test -f output/app-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nord-trance-3-debug-apk
+          path: output/app-debug.apk
